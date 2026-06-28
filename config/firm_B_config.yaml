@@ -1,0 +1,154 @@
+# Firm B Configuration — Same fund and holdings, different house conventions.
+# Switching to this file changes the computation without editing engine code.
+
+firm:
+  name: "Firm B"
+  id: "firm_b"
+
+guidelines_source: "sample_docs/sample_fund_guidelines.pdf"
+holdings_source: "sample_docs/sample_holdings.csv"
+
+# --- Asset Class Allocation Limits (same as Firm A) ---
+allocation_limits:
+  Singapore Government Securities:
+    min_pct: 0.20
+    max_pct: 0.60
+  MAS Bills:
+    min_pct: 0.00
+    max_pct: 0.40
+  Investment Grade Corporate Bonds:
+    min_pct: 0.10
+    max_pct: 0.50
+  High Yield Bonds:
+    min_pct: 0.00
+    max_pct: 0.15
+  Foreign Currency Bonds:
+    min_pct: 0.00
+    max_pct: 0.20
+  Structured Credit:
+    min_pct: 0.00
+    max_pct: 0.10
+  Cash & Cash Equivalents:
+    min_pct: 0.05
+    max_pct: 0.25
+
+# --- Aggregate Exposure Rules ---
+# DIFFERENT from Firm A: includes fallen angels from IG Corporate
+aggregate_exposures:
+  - name: "Aggregate non-IG exposure"
+    id: "aggregate_non_ig"
+    description: "Aggregate exposure to non-investment-grade instruments, including fallen angels"
+    # Inherently non-IG asset classes
+    asset_classes:
+      - "High Yield Bonds"
+      - "Structured Credit"
+    # DIFFERENT: Also include holdings from IG Corporate that are downgraded
+    include_fallen_angels: true
+    # Define what "fallen angel" means: a holding in IG Corporate whose
+    # current credit_rating is below investment grade.
+    # IG threshold = BBB- (i.e., BB+ and below is non-IG).
+    # So ratings BB, BB-, B+, etc. count as non-IG.
+    # In our data, "BB" and "BB-" are the non-IG ratings.
+    fallen_angel_filter:
+      asset_class: "Investment Grade Corporate Bonds"
+      # Ratings considered non-IG (BB+ or lower)
+      non_ig_ratings:
+        - "BB+"
+        - "BB"
+        - "BB-"
+        - "B+"
+        - "B"
+        - "B-"
+        - "CCC+"
+        - "CCC"
+        - "CCC-"
+        - "CC"
+        - "C"
+        - "D"
+    limit_pct: 0.20
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec2_aggregate_note"
+    passage_summary: "Note: Aggregate exposure to non-investment-grade instruments (High Yield + Structured Credit) must not exceed 20% of NAV."
+
+# --- Concentration Rules ---
+# DIFFERENT from Firm A: GRE measured at parent_issuer level
+concentration:
+  single_corporate_issuer:
+    id: "single_corporate_issuer"
+    name: "Largest single corporate issuer"
+    exclude_issuer_types:
+      - "government"
+    exclude_gre: true
+    limit_pct: 0.08
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_2_single_issuer"
+    passage_summary: "Single Issuer Concentration: No single issuer (excluding Singapore Government) may represent more than 8% of NAV."
+
+  gre_issuer:
+    id: "gre_issuer"
+    name: "Largest GRE issuer"
+    issuer_type: "GRE"
+    limit_pct: 0.12
+    # DIFFERENT: group by parent_issuer for GRE concentration
+    group_by_parent: true
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_2_gre"
+    passage_summary: "Government-related entities (GREs) are capped at 12% per issuer."
+
+# --- Liquidity Rules (same as Firm A) ---
+liquidity:
+  - name: "Liquid assets ratio"
+    id: "liquid_assets_ratio"
+    liquid_asset_classes:
+      - "Singapore Government Securities"
+      - "MAS Bills"
+      - "Cash & Cash Equivalents"
+    limit_pct: 0.25
+    condition: "normal"
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_3_liquidity"
+    passage_summary: "Liquid assets (SGS + MAS Bills + Cash) must constitute a minimum of 25% of NAV under normal conditions."
+
+# --- Market Risk Rules (same as Firm A) ---
+market_risk:
+  modified_duration:
+    id: "portfolio_modified_duration"
+    name: "Portfolio modified duration"
+    min_years: 2.0
+    max_years: 6.5
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_1_duration"
+    passage_summary: "Modified Duration: 2.0 – 6.5 years"
+
+  dv01:
+    id: "portfolio_dv01"
+    name: "Portfolio DV01"
+    limit_per_bp: 85000
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_1_dv01"
+    passage_summary: "Portfolio DV01 ≤ SGD 85,000 per bp"
+
+# --- Presentation / Output Rules ---
+# DIFFERENT: utilization in truncated basis points
+presentation:
+  utilization_format: "bps_truncated"
+  pct_decimals: 1
+  duration_decimals: 2
+  currency_format: "SGD {value:,.0f} / bp"
+
+# --- Audit Configuration ---
+audit:
+  log_path: "output/audit_log.jsonl"
+  retention_years: 7
+  required_events:
+    - graph_construction
+    - figure_computation
+    - reconciliation
+    - config_change
+    - export

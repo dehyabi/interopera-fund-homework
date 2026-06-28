@@ -1,0 +1,146 @@
+# Firm A Configuration — Default computation rules for Meridian Fixed Income Fund
+# All computation logic is externalized; switching firms means swapping this file only.
+
+firm:
+  name: "Firm A"
+  id: "firm_a"
+
+guidelines_source: "sample_docs/sample_fund_guidelines.pdf"
+holdings_source: "sample_docs/sample_holdings.csv"
+
+# --- Asset Class Allocation Limits ---
+# Maps asset_class names (as they appear in CSV) to their min/max limits.
+allocation_limits:
+  Singapore Government Securities:
+    min_pct: 0.20
+    max_pct: 0.60
+  MAS Bills:
+    min_pct: 0.00
+    max_pct: 0.40
+  Investment Grade Corporate Bonds:
+    min_pct: 0.10
+    max_pct: 0.50
+  High Yield Bonds:
+    min_pct: 0.00
+    max_pct: 0.15
+  Foreign Currency Bonds:
+    min_pct: 0.00
+    max_pct: 0.20
+  Structured Credit:
+    min_pct: 0.00
+    max_pct: 0.10
+  Cash & Cash Equivalents:
+    min_pct: 0.05
+    max_pct: 0.25
+
+# --- Aggregate Exposure Rules ---
+aggregate_exposures:
+  - name: "Aggregate non-IG exposure"
+    id: "aggregate_non_ig"
+    description: "Aggregate exposure to non-investment-grade instruments"
+    # For Firm A: only asset classes that are inherently non-IG
+    asset_classes:
+      - "High Yield Bonds"
+      - "Structured Credit"
+    # Optional: filter holdings by a condition.
+    # For Firm A, no fallen-angel filter — just asset class membership.
+    include_fallen_angels: false
+    limit_pct: 0.20
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec2_aggregate_note"
+    passage_summary: "Note: Aggregate exposure to non-investment-grade instruments (High Yield + Structured Credit) must not exceed 20% of NAV."
+
+# --- Concentration Rules ---
+concentration:
+  # Single issuer (excluding government)
+  single_corporate_issuer:
+    id: "single_corporate_issuer"
+    name: "Largest single corporate issuer"
+    # Exclude these issuer types from single-issuer concentration
+    exclude_issuer_types:
+      - "government"
+    # Exclude issuers that are GREs (for Firm A, GREs have separate cap)
+    exclude_gre: true
+    limit_pct: 0.08
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_2_single_issuer"
+    passage_summary: "Single Issuer Concentration: No single issuer (excluding Singapore Government) may represent more than 8% of NAV."
+
+  # GRE issuer cap
+  gre_issuer:
+    id: "gre_issuer"
+    name: "Largest GRE issuer"
+    # Only issuers with issuer_type == "GRE"
+    issuer_type: "GRE"
+    limit_pct: 0.12
+    # Firm A: measure at individual issuer level, not parent level
+    group_by_parent: false
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_2_gre"
+    passage_summary: "Government-related entities (GREs) are capped at 12% per issuer."
+
+# --- Liquidity Rules ---
+liquidity:
+  - name: "Liquid assets ratio"
+    id: "liquid_assets_ratio"
+    # Asset classes considered liquid under normal conditions
+    liquid_asset_classes:
+      - "Singapore Government Securities"
+      - "MAS Bills"
+      - "Cash & Cash Equivalents"
+    limit_pct: 0.25
+    condition: "normal"
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_3_liquidity"
+    passage_summary: "Liquid assets (SGS + MAS Bills + Cash) must constitute a minimum of 25% of NAV under normal conditions."
+
+# --- Market Risk Rules ---
+market_risk:
+  modified_duration:
+    id: "portfolio_modified_duration"
+    name: "Portfolio modified duration"
+    min_years: 2.0
+    max_years: 6.5
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_1_duration"
+    passage_summary: "Modified Duration: 2.0 – 6.5 years"
+
+  dv01:
+    id: "portfolio_dv01"
+    name: "Portfolio DV01"
+    # DV01 = market_value * modified_duration / 10,000 (per bp)
+    # Limit: max SGD 85,000 per bp
+    limit_per_bp: 85000
+    source_doc: "sample_fund_guidelines.pdf"
+    source_page: 2
+    source_chunk: "chunk_sec3_1_dv01"
+    passage_summary: "Portfolio DV01 ≤ SGD 85,000 per bp"
+
+# --- Presentation / Output Rules ---
+presentation:
+  # Format for utilization: "pct_1dec" = 1-decimal percentage (e.g. 58.3%)
+  # or "bps_truncated" = truncated basis points (e.g. 5833 bps)
+  utilization_format: "pct_1dec"
+  # Number of decimal places for percentage values
+  pct_decimals: 1
+  # Number of decimal places for duration
+  duration_decimals: 2
+  # Currency display format
+  currency_format: "SGD {value:,.0f} / bp"
+
+# --- Audit Configuration ---
+audit:
+  # Append-only log file path
+  log_path: "output/audit_log.jsonl"
+  retention_years: 7
+  required_events:
+    - graph_construction
+    - figure_computation
+    - reconciliation
+    - config_change
+    - export

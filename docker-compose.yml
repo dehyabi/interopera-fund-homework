@@ -1,0 +1,8 @@
+services:
+  compliance-report:
+    build: .
+    volumes:
+      - ./output:/app/output
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ./run.sh both
